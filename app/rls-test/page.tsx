@@ -169,6 +169,37 @@ export default function RlsTestPage() {
               {services.length === 0 && !serviceMessage && (
                 <p>No services are visible to this account.</p>
               )}
+                        </section>
+
+            {/* Staff Section */}
+            <section>
+              <h2 className="mb-3 text-2xl font-semibold">Staff</h2>
+
+              {staffMessage && (
+                <p className="text-red-400">{staffMessage}</p>
+              )}
+
+              {staff.map((member) => (
+                <div
+                  key={member.id}
+                  className="mb-3 rounded-xl border border-slate-700 p-4"
+                >
+                  <h3 className="text-xl font-semibold">{member.name}</h3>
+                  <p className="text-sm text-slate-400">
+                    Business ID: {member.business_id}
+                  </p>
+                  <p className="text-sm text-slate-400">
+                    Role: {member.role ?? "Not set"}
+                  </p>
+                  <p className="text-sm text-slate-400">
+                    Status: {member.active ? "Active" : "Inactive"}
+                  </p>
+                </div>
+              ))}
+
+              {staff.length === 0 && !staffMessage && (
+                <p>No staff members are visible to this account.</p>
+              )}
             </section>
           </div>
         )}
