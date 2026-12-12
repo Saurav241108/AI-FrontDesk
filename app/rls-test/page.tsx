@@ -26,14 +26,39 @@ type Staff = {
   active: boolean;
 };
 
+type BusinessHour = {
+  id: string;
+  business_id: string;
+  staff_id: string | null;
+  day_of_week: number;
+  open_time: string;
+  close_time: string;
+};
+type Appointment = {
+  id: string;
+  business_id: string;
+  status: string;
+  starts_at: string;
+  ends_at: string;
+};
+
+
 export default function RlsTestPage() {
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [services, setServices] = useState<Service[]>([]);
+
   const [message, setMessage] = useState("Checking login...");
   const [serviceMessage, setServiceMessage] = useState("");
   const [staff, setStaff] = useState<Staff[]>([]);
   const [staffMessage, setStaffMessage] = useState("");
   const [loading, setLoading] = useState(true);
+
+const [businessHours, setBusinessHours] = useState<BusinessHour[]>([]);
+const [businessHoursMessage, setBusinessHoursMessage] = useState("");
+const [appointments, setAppointments] = useState<Appointment[]>([]);
+const [appointmentsMessage, setAppointmentsMessage] = useState("");
+const [rlsTestMessage, setRlsTestMessage] = useState("");
+const [testingRls, setTestingRls] = useState(false);
 
   useEffect(() => {
     async function checkData() {
@@ -44,12 +69,12 @@ export default function RlsTestPage() {
         error: authError,
       } = await supabase.auth.getUser();
 
-      if (authError || !user) {
-        setMessage("You are not logged in. Please log in first.");
-        setLoading(false);
-        return;
-      }
-     
+   if (authError || !user) {
+  setMessage("You are not logged in. Please log in first.");
+  setLoading(false);
+  return;
+}
+
 
       setMessage(`Logged in as: ${user.email}`);
 
@@ -61,7 +86,9 @@ export default function RlsTestPage() {
         setMessage(`Business database error: ${businessError.message}`);
       } else {
         setBusinesses(businessData ?? []);
+
       }
+
 
       const { data: serviceData, error: servicesError } = await supabase
         .from("services")
@@ -86,12 +113,226 @@ export default function RlsTestPage() {
         setStaffMessage("");
       }
 
-      setLoading(false);
-    }
 
+
+
+      // Fetch business hours
+      const { data: businessHoursData, error: businessHoursError } =
+        await supabase
+          .from("business_hours")
+          .select(
+            "id, business_id, staff_id, day_of_week, open_time, close_time"
+          );
+
+      if (businessHoursError) {
+        setBusinessHoursMessage(
+          `Business hours database error: ${businessHoursError.message}`
+        );
+      } else {
+  setBusinessHours(businessHoursData ?? []);
+  setBusinessHoursMessage("");
+}// Fetch appointments
+const { data: appointmentData, error: appointmentError } =
+  await supabase
+    .from("appointments")
+    .select("id, business_id, status, starts_at, ends_at");
+
+if (appointmentError) {
+  setAppointmentsMessage(
+    `Appointments database error: ${appointmentError.message}`
+  );
+} else {
+  setAppointments(appointmentData ?? []);
+  setAppointmentsMessage("");
+}
+
+
+      setLoading(false);
+
+    }
     checkData();
   }, []);
+  async function testCrossOwnerInsert() {
+  setTestingRls(true);
+  setRlsTestMessage("Testing cross-owner INSERT...");
 
+  const supabase = createClient();
+
+  const { error } = await supabase
+    .from("business_hours")
+    .insert({
+      business_id: "efbf8996-ea37-40f1-86a4-38c148b76c0a",
+      staff_id: null,
+      day_of_week: 2,
+      open_time: "10:00",
+      close_time: "11:00",
+    });
+
+  if (error) {
+    setRlsTestMessage(
+      `INSERT blocked: ${error.message}`
+    );
+  } else {
+    setRlsTestMessage(
+      "WARNING: INSERT succeeded. Cross-owner protection may not be working!"
+    );
+  }
+
+
+  setTestingRls(false);
+}
+
+async function testOwnBusinessInsert() {
+  setTestingRls(true);
+  setRlsTestMessage("Testing own-business INSERT...");
+
+  const supabase = createClient();
+
+  const { data: userData } = await supabase.auth.getUser();
+
+  if (!userData.user) {
+    setRlsTestMessage("Please log in first.");
+    setTestingRls(false);
+    return;
+  }
+
+  const { data, error } = await supabase
+    .from("business_hours")
+    .insert({
+      business_id: "5ecd67bc-4c4e-4d5e-a5f4-6979b5431b2c",
+      staff_id: null,
+      day_of_week: 2,
+      open_time: "09:00",
+      close_time: "17:00",
+    })
+    .select();
+
+  if (error) {
+    setRlsTestMessage(`Own-business INSERT failed: ${error.message}`);
+  } else {
+    setRlsTestMessage(
+      `SUCCESS: Own-business INSERT allowed. Record ID: ${data[0].id}`
+    );
+  }
+
+  setTestingRls(false);
+}
+
+
+async function testOwnBusinessUpdate() {
+  setTestingRls(true);
+  setRlsTestMessage("Testing own-business UPDATE...");
+
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("business_hours")
+    .update({
+      open_time: "10:00",
+      close_time: "18:00",
+    })
+    .eq("id", "490b6ef8-924d-46b9-9054-534c3984354d")
+    .select();
+
+  if (error) {
+    setRlsTestMessage(`Own-business UPDATE failed: ${error.message}`);
+  } else if (!data || data.length === 0) {
+    setRlsTestMessage(
+      "UPDATE affected no rows. Check record visibility and RLS."
+    );
+  } else {
+    setRlsTestMessage(
+      `SUCCESS: Own-business UPDATE allowed. New opening time: ${data[0].open_time}`
+    );
+  }
+
+  setTestingRls(false);
+}
+async function testOwnBusinessDelete() {
+  setTestingRls(true);
+  setRlsTestMessage("Testing own-business DELETE...");
+
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("business_hours")
+    .delete()
+    .eq("id", "490b6ef8-924d-46b9-9054-534c3984354d")
+    .select();
+
+  if (error) {
+    setRlsTestMessage(`Own-business DELETE failed: ${error.message}`);
+  } else if (!data || data.length === 0) {
+    setRlsTestMessage(
+      "DELETE affected no rows. Check record visibility and RLS."
+    );
+  } else {
+    setRlsTestMessage(
+      `SUCCESS: Own-business DELETE allowed. Deleted record ID: ${data[0].id}`
+    );
+  }
+
+  setTestingRls(false);
+}
+async function testCrossOwnerUpdate() {
+  setTestingRls(true);
+  setRlsTestMessage("Testing cross-owner UPDATE...");
+
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("business_hours")
+    .update({
+      open_time: "11:00",
+      close_time: "19:00",
+    })
+    .eq("business_id", "efbf8996-ea37-40f1-86a4-38c148b76c0a")
+    .select();
+
+  if (error) {
+    setRlsTestMessage(
+      `Cross-owner UPDATE blocked: ${error.message}`
+    );
+  } else if (!data || data.length === 0) {
+    setRlsTestMessage(
+      "SUCCESS: Cross-owner UPDATE blocked by RLS. No rows were modified."
+    );
+  } else {
+    setRlsTestMessage(
+      "WARNING: Cross-owner UPDATE succeeded. Check RLS policies!"
+    );
+  }
+
+  setTestingRls(false);
+}
+async function testCrossOwnerDelete() {
+  setTestingRls(true);
+  setRlsTestMessage("Testing cross-owner DELETE...");
+
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("business_hours")
+    .delete()
+    .eq("business_id", "efbf8996-ea37-40f1-86a4-38c148b76c0a")
+    .select();
+
+  if (error) {
+    setRlsTestMessage(
+      `Cross-owner DELETE blocked: ${error.message}`
+    );
+  } else if (!data || data.length === 0) {
+    setRlsTestMessage(
+      "SUCCESS: Cross-owner DELETE blocked by RLS. No rows were deleted."
+    );
+  } else {
+    setRlsTestMessage(
+      "WARNING: Cross-owner DELETE succeeded. Check RLS policies!"
+    );
+  }
+
+  setTestingRls(false);
+}
   async function handleSignOut() {
     const supabase = createClient();
     await supabase.auth.signOut();
@@ -201,6 +442,221 @@ export default function RlsTestPage() {
                 <p>No staff members are visible to this account.</p>
               )}
             </section>
+
+            {/* Business Hours Section */}
+            <section>
+              <h2 className="mb-3 text-2xl font-semibold">
+                Business Hours
+              </h2>
+
+              {businessHoursMessage && (
+                <p className="text-red-400">
+                  {businessHoursMessage}
+                </p>
+              )}
+
+              {businessHours.map((hour) => (
+                <div
+                  key={hour.id}
+                  className="mb-3 rounded-xl border border-slate-700 p-4"
+                >
+                  <h3 className="text-lg font-semibold">
+                    Business Hours Record
+                  </h3>
+
+                  <p className="text-sm text-slate-400">
+                    Business ID: {hour.business_id}
+                  </p>
+
+                  <p className="text-sm text-slate-400">
+                    Staff ID: {hour.staff_id ?? "All staff"}
+                  </p>
+
+                  <p className="text-sm text-slate-400">
+                    Day of Week: {hour.day_of_week}
+                  </p>
+
+                  <p className="text-sm text-slate-400">
+                    Opening Time: {hour.open_time}
+                  </p>
+
+                  <p className="text-sm text-slate-400">
+                    Closing Time: {hour.close_time}
+                  </p>
+                </div>
+              ))}
+
+              {businessHours.length === 0 &&
+                !businessHoursMessage && (
+                  <p>No business hours are visible to this account.</p>
+                )}
+            </section>
+            {/* Appointments Section */}
+<section>
+  <h2 className="mb-3 text-2xl font-semibold">
+    Appointments
+  </h2>
+
+  {appointmentsMessage && (
+    <p className="text-red-400">
+      {appointmentsMessage}
+    </p>
+  )}
+
+  {appointments.map((appointment) => (
+    <div
+      key={appointment.id}
+      className="mb-3 rounded-xl border border-slate-700 p-4"
+    >
+      <h3 className="text-lg font-semibold">
+        Appointment Record
+      </h3>
+
+      <p className="text-sm text-slate-400">
+        Appointment ID: {appointment.id}
+      </p>
+
+      <p className="text-sm text-slate-400">
+        Business ID: {appointment.business_id}
+      </p>
+
+      <p className="text-sm text-slate-400">
+        Status: {appointment.status}
+      </p>
+
+      <p className="text-sm text-slate-400">
+        Starts: {appointment.starts_at}
+      </p>
+
+      <p className="text-sm text-slate-400">
+        Ends: {appointment.ends_at}
+      </p>
+    </div>
+  ))}
+
+  {appointments.length === 0 && !appointmentsMessage && (
+    <p>No appointments are visible to this account.</p>
+  )}
+</section>
+            {/* Cross-owner RLS Test */}
+<section>
+  <h2 className="mb-3 text-2xl font-semibold">
+    Cross-Owner INSERT Test
+  </h2>
+
+  <p className="mb-3 text-sm text-slate-400">
+    This attempts to insert business hours into Owner B's business.
+    The operation should be rejected by RLS.
+  </p>
+
+  <button
+    onClick={testCrossOwnerInsert}
+    disabled={testingRls}
+    className="rounded-lg bg-purple-600 px-4 py-2 text-white disabled:opacity-50"
+  >
+    {testingRls ? "Testing..." : "Test Cross-Owner INSERT"}
+  </button>
+
+  {rlsTestMessage && (
+    <p className="mt-4 rounded-lg border border-slate-700 p-3 text-sm">
+      {rlsTestMessage}
+    </p>
+  )}
+</section>
+{/* Own-Business DELETE Test */}
+<section>
+  <h2 className="mb-3 text-2xl font-semibold">
+    Own-Business DELETE Test
+  </h2>
+
+  <p className="mb-3 text-sm text-slate-400">
+    This permanently deletes only the test business-hours record.
+  </p>
+
+  <button
+    onClick={testOwnBusinessDelete}
+    disabled={testingRls}
+    className="rounded-lg bg-red-600 px-4 py-2 text-white disabled:opacity-50"
+  >
+    {testingRls ? "Testing..." : "Test Own-Business DELETE"}
+  </button>
+</section>
+{/* Own-Business RLS Test */}
+<section>
+  <h2 className="mb-3 text-2xl font-semibold">
+    Own-Business INSERT Test
+  </h2>
+
+  <p className="mb-3 text-sm text-slate-400">
+    This attempts to insert business hours into Owner A's own business.
+    The operation should be allowed by RLS.
+  </p>
+
+  <button
+    onClick={testOwnBusinessInsert}
+    disabled={testingRls}
+    className="rounded-lg bg-green-600 px-4 py-2 text-white disabled:opacity-50"
+  >
+    {testingRls ? "Testing..." : "Test Own-Business INSERT"}
+  </button>
+</section>
+{/* Own-Business UPDATE Test */}
+<section>
+  <h2 className="mb-3 text-2xl font-semibold">
+    Own-Business UPDATE Test
+  </h2>
+
+  <p className="mb-3 text-sm text-slate-400">
+    This updates the test business hours record from 09:00–17:00
+    to 10:00–18:00.
+  </p>
+
+  <button
+    onClick={testOwnBusinessUpdate}
+    disabled={testingRls}
+    className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+  >
+    {testingRls ? "Testing..." : "Test Own-Business UPDATE"}
+  </button>
+</section>
+{/* Cross-Owner UPDATE Test */}
+<section>
+  <h2 className="mb-3 text-2xl font-semibold">
+    Cross-Owner UPDATE Test
+  </h2>
+
+  <p className="mb-3 text-sm text-slate-400">
+    This attempts to update Owner B's business hours.
+    RLS should block the operation.
+  </p>
+
+  <button
+    onClick={testCrossOwnerUpdate}
+    disabled={testingRls}
+    className="rounded-lg bg-purple-600 px-4 py-2 text-white disabled:opacity-50"
+  >
+    {testingRls ? "Testing..." : "Test Cross-Owner UPDATE"}
+  </button>
+</section>
+{/* Cross-Owner DELETE Test */}
+<section>
+  <h2 className="mb-3 text-2xl font-semibold">
+    Cross-Owner DELETE Test
+  </h2>
+
+  <p className="mb-3 text-sm text-slate-400">
+    This attempts to delete Owner B's business hours.
+    RLS should block the operation.
+  </p>
+
+  <button
+    onClick={testCrossOwnerDelete}
+    disabled={testingRls}
+    className="rounded-lg bg-red-600 px-4 py-2 text-white disabled:opacity-50"
+  >
+    {testingRls ? "Testing..." : "Test Cross-Owner DELETE"}
+  </button>
+</section>
           </div>
         )}
       </div>
