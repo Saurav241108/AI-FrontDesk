@@ -218,6 +218,202 @@ async function testOwnBusinessInsert() {
   setTestingRls(false);
 }
 
+async function testOwnAppointmentInsert() {
+  setTestingRls(true);
+  setRlsTestMessage("Testing own-business appointment INSERT...");
+
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("appointments")
+    .insert({
+      business_id: "5ecd67bc-4c4e-4d5e-a5f4-6979b5431b2c",
+      service_id: null,
+      staff_id: null,
+      customer_name: "Owner A Appointment RLS Test",
+      customer_phone: "+15550000003",
+      customer_email: "ownerapptest@example.com",
+      starts_at: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
+      ends_at: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000 + 30 * 60 * 1000).toISOString(),
+      status: "booked",
+      source: "phone",
+      notes: "Own-business appointment INSERT RLS test"
+    })
+    .select();
+
+  if (error) {
+    setRlsTestMessage(
+      `Own-business appointment INSERT failed: ${error.message}`
+    );
+  } else {
+    setRlsTestMessage(
+      `SUCCESS: Own-business appointment INSERT allowed. Appointment ID: ${data[0].id}`
+    );
+  }
+
+  setTestingRls(false);
+}
+
+async function testCrossOwnerAppointmentInsert() {
+  setTestingRls(true);
+  setRlsTestMessage("Testing cross-owner appointment INSERT...");
+
+  const supabase = createClient();
+
+  const { error } = await supabase
+    .from("appointments")
+    .insert({
+      business_id: "efbf8996-ea37-40f1-86a4-38c148b76c0a",
+      service_id: null,
+      staff_id: null,
+      customer_name: "Cross Owner RLS Test",
+      customer_phone: "+15550000004",
+      customer_email: "crossownertest@example.com",
+      starts_at: new Date(Date.now() + 6 * 24 * 60 * 60 * 1000).toISOString(),
+      ends_at: new Date(Date.now() + 6 * 24 * 60 * 60 * 1000 + 30 * 60 * 1000).toISOString(),
+      status: "booked",
+      source: "phone",
+      notes: "Cross-owner appointment INSERT RLS test"
+    });
+
+  if (error) {
+    setRlsTestMessage(
+      `SUCCESS: Cross-owner appointment INSERT blocked by RLS: ${error.message}`
+    );
+  } else {
+    setRlsTestMessage(
+      "WARNING: Cross-owner appointment INSERT succeeded. Check RLS policies!"
+    );
+  }
+
+  setTestingRls(false);
+}
+
+async function testOwnAppointmentUpdate() {
+  setTestingRls(true);
+  setRlsTestMessage("Testing own-business appointment UPDATE...");
+
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("appointments")
+    .update({
+      notes: "Own-business appointment UPDATE RLS test completed"
+    })
+    .eq("id", "f5ee4713-bbdc-45dc-bdd4-891065f38586")
+    .select("id, notes");
+
+  if (error) {
+    setRlsTestMessage(
+      `Own-business appointment UPDATE failed: ${error.message}`
+    );
+  } else if (!data || data.length === 0) {
+    setRlsTestMessage(
+      "UPDATE affected no rows. Check appointment visibility and RLS."
+    );
+  } else {
+    setRlsTestMessage(
+      `SUCCESS: Own-business appointment UPDATE allowed. Appointment ID: ${data[0].id}`
+    );
+  }
+
+  setTestingRls(false);
+}
+
+async function testCrossOwnerAppointmentUpdate() {
+  setTestingRls(true);
+  setRlsTestMessage("Testing cross-owner appointment UPDATE...");
+
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("appointments")
+    .update({
+      notes: "Cross-owner UPDATE test attempt"
+    })
+    .eq("id", "ad71fc65-cf20-451e-bba9-a6dd5f7a1194")
+    .select("id, notes");
+
+  if (error) {
+    setRlsTestMessage(
+      `SUCCESS: Cross-owner appointment UPDATE blocked by RLS: ${error.message}`
+    );
+  } else if (!data || data.length === 0) {
+    setRlsTestMessage(
+      "SUCCESS: Cross-owner appointment UPDATE blocked by RLS. No rows were updated."
+    );
+  } else {
+    setRlsTestMessage(
+      "WARNING: Cross-owner appointment UPDATE succeeded. Check RLS policies!"
+    );
+  }
+
+  setTestingRls(false);
+}
+
+async function testOwnAppointmentDelete() {
+  setTestingRls(true);
+  setRlsTestMessage("Testing own-business appointment DELETE...");
+
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("appointments")
+    .delete()
+    .eq("id", "f5ee4713-bbdc-45dc-bdd4-891065f38586")
+    .select("id");
+
+  if (error) {
+    setRlsTestMessage(
+      `Own-business appointment DELETE failed: ${error.message}`
+    );
+  } else if (!data || data.length === 0) {
+    setRlsTestMessage(
+      "DELETE affected no rows. Check appointment visibility and RLS."
+    );
+  } else {
+    setRlsTestMessage(
+      `SUCCESS: Own-business appointment DELETE allowed. Deleted ID: ${data[0].id}`
+    );
+  }
+
+  setTestingRls(false);
+}
+
+async function testCrossOwnerAppointmentDelete() {
+  setTestingRls(true);
+  setRlsTestMessage("Testing cross-owner appointment DELETE...");
+
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("appointments")
+    .delete()
+    .eq("id", "ad71fc65-cf20-451e-bba9-a6dd5f7a1194")
+    .select("id");
+
+  if (error) {
+    setRlsTestMessage(
+      `SUCCESS: Cross-owner appointment DELETE blocked by RLS: ${error.message}`
+    );
+  } else if (!data || data.length === 0) {
+    setRlsTestMessage(
+      "SUCCESS: Cross-owner appointment DELETE blocked by RLS. No rows were deleted."
+    );
+  } else {
+    setRlsTestMessage(
+      "WARNING: Cross-owner appointment DELETE succeeded. Check RLS policies!"
+    );
+  }
+
+  setTestingRls(false);
+}
+
+
+
+
+
+
 
 async function testOwnBusinessUpdate() {
   setTestingRls(true);
@@ -538,6 +734,144 @@ async function testCrossOwnerDelete() {
     <p>No appointments are visible to this account.</p>
   )}
 </section>
+
+{/* Own-Business Appointment INSERT Test */}
+<section>
+  <h2 className="mb-3 text-2xl font-semibold">
+    Own-Business Appointment INSERT Test
+  </h2>
+
+  <p className="mb-3 text-sm text-slate-400">
+    This attempts to insert an appointment into Owner A's own business.
+    The operation should be allowed by RLS.
+  </p>
+
+  <button
+    onClick={testOwnAppointmentInsert}
+    disabled={testingRls}
+    className="rounded-lg bg-green-600 px-4 py-2 text-white disabled:opacity-50"
+  >
+    {testingRls ? "Testing..." : "Test Own-Business Appointment INSERT"}
+  </button>
+
+  {rlsTestMessage && (
+    <p className="mt-4 rounded-lg border border-slate-700 p-3 text-sm">
+      {rlsTestMessage}
+    </p>
+  )}
+</section>
+
+{/* Cross-Owner Appointment INSERT Test */}
+<section>
+  <h2 className="mb-3 text-2xl font-semibold">
+    Cross-Owner Appointment INSERT Test
+  </h2>
+
+  <p className="mb-3 text-sm text-slate-400">
+    This attempts to insert an appointment into Owner B's business.
+    The operation should be rejected by RLS.
+  </p>
+
+  <button
+    onClick={testCrossOwnerAppointmentInsert}
+    disabled={testingRls}
+    className="rounded-lg bg-purple-600 px-4 py-2 text-white disabled:opacity-50"
+  >
+    {testingRls ? "Testing..." : "Test Cross-Owner Appointment INSERT"}
+  </button>
+</section>
+
+{/* Own-Business Appointment UPDATE Test */}
+<section>
+  <h2 className="mb-3 text-2xl font-semibold">
+    Own-Business Appointment UPDATE Test
+  </h2>
+
+  <p className="mb-3 text-sm text-slate-400">
+    This updates the notes of Owner A's test appointment.
+    The operation should be allowed by RLS.
+  </p>
+
+  <button
+    onClick={testOwnAppointmentUpdate}
+    disabled={testingRls}
+    className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+  >
+    {testingRls
+      ? "Testing..."
+      : "Test Own-Business Appointment UPDATE"}
+  </button>
+</section>
+
+{/* Cross-Owner Appointment UPDATE Test */}
+<section>
+  <h2 className="mb-3 text-2xl font-semibold">
+    Cross-Owner Appointment UPDATE Test
+  </h2>
+
+  <p className="mb-3 text-sm text-slate-400">
+    This attempts to update Owner B's test appointment.
+    RLS should block the operation.
+  </p>
+
+  <button
+    onClick={testCrossOwnerAppointmentUpdate}
+    disabled={testingRls}
+    className="rounded-lg bg-purple-600 px-4 py-2 text-white disabled:opacity-50"
+  >
+    {testingRls
+      ? "Testing..."
+      : "Test Cross-Owner Appointment UPDATE"}
+  </button>
+</section>
+
+{/* Own-Business Appointment DELETE Test */}
+<section>
+  <h2 className="mb-3 text-2xl font-semibold">
+    Own-Business Appointment DELETE Test
+  </h2>
+
+  <p className="mb-3 text-sm text-slate-400">
+    This permanently deletes Owner A's dedicated test appointment.
+    The operation should be allowed by RLS.
+  </p>
+
+  <button
+    onClick={testOwnAppointmentDelete}
+    disabled={testingRls}
+    className="rounded-lg bg-red-600 px-4 py-2 text-white disabled:opacity-50"
+  >
+    {testingRls
+      ? "Testing..."
+      : "Test Own-Business Appointment DELETE"}
+  </button>
+</section>
+
+{/* Cross-Owner Appointment DELETE Test */}
+<section>
+  <h2 className="mb-3 text-2xl font-semibold">
+    Cross-Owner Appointment DELETE Test
+  </h2>
+
+  <p className="mb-3 text-sm text-slate-400">
+    This attempts to delete Owner B's dedicated test appointment.
+    RLS should block the operation.
+  </p>
+
+  <button
+    onClick={testCrossOwnerAppointmentDelete}
+    disabled={testingRls}
+    className="rounded-lg bg-purple-600 px-4 py-2 text-white disabled:opacity-50"
+  >
+    {testingRls
+      ? "Testing..."
+      : "Test Cross-Owner Appointment DELETE"}
+  </button>
+</section>
+
+
+
+
             {/* Cross-owner RLS Test */}
 <section>
   <h2 className="mb-3 text-2xl font-semibold">
