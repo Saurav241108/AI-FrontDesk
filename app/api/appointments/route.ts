@@ -120,6 +120,7 @@ function isWithinBusinessHours(
   });
 }
 
+
 // GET: Fetch appointments belonging to the logged-in business owner.
 export async function GET() {
   await connection();
@@ -127,6 +128,7 @@ export async function GET() {
   try {
     const supabase = await createClient();
 
+    // 1. Verify the logged-in user.
     const {
       data: { user },
       error: authError,
@@ -139,9 +141,10 @@ export async function GET() {
       );
     }
 
+    // 2. Fetch businesses owned by this user.
     const { data: businesses, error: businessError } = await supabase
       .from("businesses")
-      .select("id")
+      .select("id, name")
       .eq("owner_id", user.id);
 
     if (businessError) {
@@ -155,15 +158,35 @@ export async function GET() {
 
     const businessIds = businesses?.map((business) => business.id) ?? [];
 
+    // 3. Return empty data if the user has no businesses.
     if (businessIds.length === 0) {
-      return NextResponse.json({ appointments: [] });
+      return NextResponse.json({
+        businesses: [],
+        appointments: [],
+      });
     }
 
+    // 4. Fetch appointments with their service and staff names.
     const { data: appointments, error: appointmentError } = await supabase
       .from("appointments")
-      .select(
-        "id, business_id, service_id, staff_id, customer_name, customer_phone, customer_email, starts_at, ends_at, status, source, notes, custom_fields, created_at"
-      )
+      .select(`
+        id,
+        business_id,
+        service_id,
+        staff_id,
+        customer_name,
+        customer_phone,
+        customer_email,
+        starts_at,
+        ends_at,
+        status,
+        source,
+        notes,
+        custom_fields,
+        created_at,
+        service:services(name),
+        staff:staff(name)
+      `)
       .in("business_id", businessIds)
       .order("starts_at", { ascending: true });
 
@@ -176,9 +199,12 @@ export async function GET() {
       );
     }
 
+    // 5. Return businesses and appointments.
     return NextResponse.json({
+      businesses: businesses ?? [],
       appointments: appointments ?? [],
     });
+
   } catch (error) {
     console.error("Unexpected appointments API error:", error);
 
@@ -188,6 +214,8 @@ export async function GET() {
     );
   }
 }
+
+  
 
 // POST: Validate availability and create a new appointment.
 export async function POST(request: Request) {
@@ -483,6 +511,118 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     console.error("Unexpected appointment booking error:", error);
+
+    return NextResponse.json(
+      { error: "Internal server error." },
+      { status: 500 }
+    );
+  }
+}
+
+ // PATCH: Cancel an existing appointment.
+export async function PATCH(request: Request) {
+  await connection();
+
+  try {
+    const supabase = await createClient();
+
+    // 1. Verify the logged-in user.
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Unauthorized. Please log in." },
+        { status: 401 }
+      );
+    }
+
+    // 2. Read request body.
+    let body: unknown;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Request body must contain valid JSON." },
+        { status: 400 }
+      );
+    }
+
+    // 3. Validate appointment ID.
+    if (
+      !isRecord(body) ||
+      typeof body.appointment_id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        body.appointment_id
+      )
+    ) {
+      return NextResponse.json(
+        { error: "A valid appointment ID is required." },
+        { status: 400 }
+      );
+    }
+
+    // 4. Fetch businesses owned by this user.
+    const { data: businesses, error: businessError } = await supabase
+      .from("businesses")
+      .select("id")
+      .eq("owner_id", user.id);
+
+    if (businessError) {
+      console.error("Business fetch error:", businessError);
+
+      return NextResponse.json(
+        { error: "Failed to fetch businesses." },
+        { status: 500 }
+      );
+    }
+
+    const businessIds = businesses?.map((business) => business.id) ?? [];
+
+    if (businessIds.length === 0) {
+      return NextResponse.json(
+        { error: "No business found." },
+        { status: 404 }
+      );
+    }
+
+    // 5. Cancel only a booked appointment belonging to this owner.
+    const { data: appointment, error: updateError } = await supabase
+      .from("appointments")
+      .update({ status: "cancelled" })
+      .eq("id", body.appointment_id)
+      .in("business_id", businessIds)
+      .eq("status", "booked")
+      .select("id, status")
+      .maybeSingle();
+
+    if (updateError) {
+      console.error("Appointment cancellation error:", updateError);
+
+      return NextResponse.json(
+        { error: "Failed to cancel appointment." },
+        { status: 500 }
+      );
+    }
+
+    if (!appointment) {
+      return NextResponse.json(
+        { error: "Appointment not found or cannot be cancelled." },
+        { status: 404 }
+      );
+    }
+
+    // 6. Return success.
+    return NextResponse.json({
+      message: "Appointment cancelled successfully.",
+      appointment,
+    });
+
+  } catch (error) {
+    console.error("Unexpected appointment cancellation error:", error);
 
     return NextResponse.json(
       { error: "Internal server error." },
