@@ -93,14 +93,14 @@ export default function DashboardMobileSidebar({
             Overview
           </Link>
 
-          <a
-            href="/dashboard#appointments"
-            onClick={() => setIsOpen(false)}
-            className="flex items-center gap-3 rounded-xl px-4 py-3 text-gray-600 transition hover:bg-gray-50"
-          >
-            <span>▣</span>
-            Appointments
-          </a>
+          <Link
+  href="/dashboard/appointments"
+  onClick={() => setIsOpen(false)}
+  className="flex items-center gap-3 rounded-xl px-4 py-3 text-gray-600 transition hover:bg-gray-50"
+>
+  <span>▣</span>
+  Appointments
+</Link>
 
           <a
             href="/dashboard#calls"
