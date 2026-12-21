@@ -39,9 +39,21 @@ The primary objective is to provide an intelligent digital receptionist that hel
 - Provide secure business-owner access.
 
 ### 2. Appointment Management
-- Manage customer appointment records.
-- Organize booking information.
+- View and manage customer appointments.
+- Create new appointments through the dashboard.
+- Validate customer booking information.
+- Check business availability and operating hours.
+- Prevent conflicting appointment bookings.
+- Cancel existing appointments.
 - Retrieve appointment data through API endpoints.
+
+**Appointment API Endpoints**
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/appointments` | Retrieve appointments |
+| POST | `/api/appointments` | Create an appointment |
+| PATCH | `/api/appointments` | Update or cancel an appointment |
 
 ### 3. Service Management
 - Manage available business services.
