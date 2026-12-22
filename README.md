@@ -198,7 +198,7 @@ Make sure you have the following installed:
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/Saurav241108/ai_frontdesk.git
+git clone https://github.com/Saurav241108/AI-FrontDesk.git
 ```
 
 ### 2. Navigate to the Project Directory
